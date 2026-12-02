@@ -1,6 +1,6 @@
 [project]
 name = "pyinfra-victoria-metrics"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Install and uninstall VictoriaMetrics (single-node) and vmalert with pyinfra."
 authors = [
     { name = "Adrien Mannocci", email = "adrien.mannocci@gmail.com" }
