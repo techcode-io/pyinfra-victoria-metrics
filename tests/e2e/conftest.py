@@ -65,6 +65,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def podman_exec(container: str, command: str) -> subprocess.CompletedProcess:
+    assert podman is not None  # the module is skipped when podman is missing
     return podman("exec", container, "sh", "-c", command)
 
 
@@ -76,6 +77,9 @@ def run_pyinfra(container: str, script: str) -> subprocess.CompletedProcess:
 
 @pytest.fixture(scope="module")
 def systemd_container() -> Iterator[str]:
+    # The module is skipped when podman is missing.
+    assert podman is not None
+    assert podman_setup is not None
     podman_setup(
         "build",
         "-t",
