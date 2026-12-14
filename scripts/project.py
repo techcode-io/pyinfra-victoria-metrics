@@ -22,6 +22,7 @@ class VersionBump(NamedTuple):
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 TASKS_PATH: Final[Path] = REPO_ROOT / "src" / "pyinfra_victoria_metrics" / "tasks.py"
 README_PATH: Final[Path] = REPO_ROOT / "README.md"
+CHANGELOG_PATH: Final[Path] = REPO_ROOT / "CHANGELOG.md"
 LATEST_RELEASE_URL: Final[str] = (
     "https://api.github.com/repos/VictoriaMetrics/VictoriaMetrics/releases/latest"
 )
@@ -36,6 +37,12 @@ README_SAMPLE_PATTERN: Final[re.Pattern] = re.compile(
 )
 README_TABLE_PATTERN: Final[re.Pattern] = re.compile(
     r"(\| `install`\s*\| `version`\s*\| `)[^`]+(`\s*\|)"
+)
+UNRELEASED_PATTERN: Final[re.Pattern] = re.compile(
+    r"^## \[Unreleased\]\n(?P<body>.*?)(?=^## \[|^\[)", re.MULTILINE | re.DOTALL
+)
+CHANGELOG_ENTRY_PREFIX: Final[str] = (
+    "- Bump the default VictoriaMetrics and vmalert version to "
 )
 
 
@@ -79,7 +86,48 @@ def upgrade_victoria_metrics() -> VersionBump:
     README_PATH.write_text(readme_updated)
     print(f"DEFAULT_VERSION set to {latest} in {README_PATH.relative_to(REPO_ROOT)}")
 
-    return VersionBump(current, latest)
+    bump = VersionBump(current, latest)
+    if bump.changed:
+        update_changelog(bump)
+    return bump
+
+
+def update_changelog(bump: VersionBump) -> None:
+    """Record the version bump under `### Changed` in the changelog's `## [Unreleased]` section.
+
+    `release:pre` refuses an empty `## [Unreleased]` section, so without this entry a release made
+    of Dependabot++ bumps only can't be cut. An entry left by an earlier, unreleased bump is
+    replaced rather than piled up, so the changelog only names the version actually shipped.
+    """
+    data = CHANGELOG_PATH.read_text()
+    unreleased = UNRELEASED_PATTERN.search(data)
+    if unreleased is None:
+        print(f"Could not find `## [Unreleased]` in {CHANGELOG_PATH}", file=sys.stderr)
+        sys.exit(1)
+
+    entry = f"{CHANGELOG_ENTRY_PREFIX}`{bump.after}`."
+    lines = unreleased.group("body").strip("\n").splitlines()
+    lines = [line for line in lines if not line.startswith(CHANGELOG_ENTRY_PREFIX)]
+    if "### Changed" in lines:
+        # Append at the end of the `### Changed` list, before the next subsection.
+        heading = lines.index("### Changed")
+        index = heading + 1
+        while index < len(lines) and not lines[index].startswith("### "):
+            index += 1
+        while index > heading + 1 and lines[index - 1] == "":
+            index -= 1
+        lines[index:index] = ["", entry] if index == heading + 1 else [entry]
+    else:
+        if lines:
+            lines.append("")
+        lines += ["### Changed", "", entry]
+
+    body = "\n" + "\n".join(lines).strip("\n") + "\n\n"
+    start, end = unreleased.span("body")
+    CHANGELOG_PATH.write_text(data[:start] + body + data[end:])
+    print(
+        f"Changelog entry for {bump.after} added to {CHANGELOG_PATH.relative_to(REPO_ROOT)}"
+    )
 
 
 def upgrade() -> None:
@@ -136,6 +184,7 @@ def upgrade_ci() -> None:
                 f"- `{TASKS_PATH.relative_to(REPO_ROOT)}` / `README.md`: "
                 f"`DEFAULT_VERSION` `{vm.before}` → `{vm.after}`"
             ),
+            "- `CHANGELOG.md`: entry under `## [Unreleased]`",
             "",
             "## Release Notes",
             (
