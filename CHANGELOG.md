@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Bump the default VictoriaMetrics and vmalert version to `v1.158.0`.
+
 ## [0.1.0] - 2026-12-02
 
 First public release.
