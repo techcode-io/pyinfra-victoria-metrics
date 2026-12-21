@@ -47,8 +47,22 @@ CHANGELOG_ENTRY_PREFIX: Final[str] = (
 
 
 def fetch_latest_version() -> str:
-    """Return the latest VictoriaMetrics release version (eg ``v1.133.0``), tag as-is."""
-    response = urllib3.request("GET", LATEST_RELEASE_URL)
+    """Return the latest VictoriaMetrics release version (eg ``v1.133.0``), tag as-is.
+
+    Authenticates with ``GITHUB_TOKEN`` when set: unauthenticated calls share a 60 requests/hour
+    limit per IP, which GitHub-hosted runners regularly exhaust.
+    """
+    headers = {"Accept": "application/vnd.github+json"}
+    if token := os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = f"Bearer {token}"
+    response = urllib3.request("GET", LATEST_RELEASE_URL, headers=headers)
+    if response.status != 200:
+        print(
+            f"Failed to fetch {LATEST_RELEASE_URL}: HTTP {response.status}\n"
+            f"{response.data.decode(errors='replace')}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
     return response.json()["tag_name"]
 
 
