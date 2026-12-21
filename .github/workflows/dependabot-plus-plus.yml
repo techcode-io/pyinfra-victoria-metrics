@@ -30,6 +30,8 @@ jobs:
       - name: Upgrade project
         id: upgrade
         run: uv run poe project:upgrade_ci
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create Pull Request
         if: steps.upgrade.outputs.updated == 'true'
